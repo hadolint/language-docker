@@ -49,6 +49,8 @@ spec = do
                 )
                 def
             ]
+    it "fails on an empty list of quoted files" $
+      expectFail "ADD []"
     it "with checksum flag" $
        let file = Text.unlines ["ADD --checksum=sha256:24454f830cdd http://www.example.com/foo bar"]
        in assertAst

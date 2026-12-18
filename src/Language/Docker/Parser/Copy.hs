@@ -126,6 +126,7 @@ fileList name constr = do
     (try stringList <?> "an array of strings [\"src_file\", \"dest_file\"]")
       <|> (try spaceSeparated <?> "a space separated list of file paths")
   case paths of
+    [] -> customError $ FileListError (T.unpack name)
     [_] -> customError $ FileListError (T.unpack name)
     _ -> return $ constr (SourcePath <$> fromList (init paths)) (TargetPath $ last paths)
   where
