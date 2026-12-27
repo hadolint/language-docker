@@ -11,7 +11,7 @@ on:
     paths:
       - '.github/workflows/haskell.yml'
       - 'stack*.yaml'
-      - 'hadolint.cabal'
+      - 'language-docker.cabal'
       - 'src/**'
       - 'test/**'
 
