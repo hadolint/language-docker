@@ -67,6 +67,10 @@ spec = do
                 )
                 def
             ]
+    it "fails on an empty list of quoted files" $
+      expectFail "COPY []"
+    it "fails on an empty list of quoted files in ONBUILD" $
+      expectFail "ONBUILD COPY []"
     it "supports windows paths" $
       let file = Text.unlines ["COPY C:\\\\go C:\\\\go"]
        in assertAst
