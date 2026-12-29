@@ -3,6 +3,7 @@ module Language.Docker.Parser.From
   )
 where
 
+import Control.Monad (unless)
 import qualified Data.Text as T
 import Language.Docker.Parser.Prelude
 import Language.Docker.Syntax
@@ -16,7 +17,7 @@ parseRegistry = do
   void $ char '/'
   let host = foldMap (either id id) pieces
       isHost = host == "localhost" || any (either (const False) (T.any isHostChar)) pieces
-  when (not isHost) $ fail "not a registry"
+  unless isHost $ fail "not a registry"
   return $ Registry host
   where
     literalRun = someUnless "a registry" (\c -> c == '/' || c == '$')
