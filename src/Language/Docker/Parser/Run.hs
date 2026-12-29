@@ -287,11 +287,11 @@ mountArgReadOnly =
 
 mountArgRequired :: Parser RunMountArg
 mountArgRequired = MountArgRequired <$> choice
-    [ choice ["required=true",
-              "required=True"
+    [ choice [string "required=true",
+              string "required=True"
              ] $> True,
-      choice ["required=false",
-              "required=False"
+      choice [string "required=false",
+              string "required=False"
              ] $> False,
       string "required" $> True  -- This must come last in the list!
     ]
