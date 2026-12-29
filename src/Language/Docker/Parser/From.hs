@@ -15,7 +15,7 @@ parseRegistry :: (?esc :: Char) => Parser Registry
 parseRegistry = do
   pieces <- some (Left <$> variableExpansion <|> Right <$> literalRun) <?> "a registry"
   void $ char '/'
-  let host = foldMap (either id id) pieces
+  let host = T.concat (map (either id id) pieces)
       isHost = host == "localhost" || any (either (const False) (T.any isHostChar)) pieces
   unless isHost $ fail "not a registry"
   return $ Registry host
