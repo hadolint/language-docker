@@ -60,6 +60,27 @@ spec = do
       assertAst
         "FROM myregistry.com:5000/imagename:5.12-dev"
         [From (taggedImage (Image (Just "myregistry.com:5000") "imagename") "5.12-dev")]
+    it "parse registry without a dot, with port and tag" $
+      assertAst
+        "FROM myregistry:443/imagename:tag"
+        [From (taggedImage (Image (Just "myregistry:443") "imagename") "tag")]
+    it "parse registry without a dot, with port and no tag" $
+      assertAst
+        "FROM myregistry:443/folder/imagename AS build"
+        [From (untaggedImage (Image (Just "myregistry:443") "folder/imagename") `withAlias` "build")]
+    it "parse localhost as registry" $ do
+      assertAst "FROM localhost/imagename" [From (untaggedImage (Image (Just "localhost") "imagename"))]
+      assertAst "FROM localhost:5000/imagename:1" [From (taggedImage (Image (Just "localhost:5000") "imagename") "1")]
+    it "parse registry with a variable" $
+      assertAst "FROM ${HOST}:5000/imagename:1" [From (taggedImage (Image (Just "${HOST}:5000") "imagename") "1")]
+    it "Not a registry if the dot is after the first slash" $
+      assertAst
+        "FROM myfolder/my.folder/imagename:1"
+        [From (taggedImage (Image Nothing "myfolder/my.folder/imagename") "1")]
+    it "Image from string" $ do
+      ("myregistry:443/imagename" :: Image) `shouldBe` Image (Just "myregistry:443") "imagename"
+      ("localhost/imagename" :: Image) `shouldBe` Image (Just "localhost") "imagename"
+      ("${NAMESPACE:-foo}/imagename" :: Image) `shouldBe` Image Nothing "${NAMESPACE:-foo}/imagename"
     it "Not a registry if no TLD" $
       assertAst
         "FROM myfolder/imagename:5.12-dev"

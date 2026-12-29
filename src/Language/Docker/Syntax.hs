@@ -42,13 +42,19 @@ instance IsString Image where
     if "/" `isInfixOf` img
       then
         let parts = endBy "/" img
-         in if "." `isInfixOf` head parts
+         in if isRegistry (head parts)
               then
                 Image
                   (Just (Registry (Text.pack (head parts))))
                   (Text.pack . intercalate "/" $ tail parts)
               else Image Nothing (Text.pack img)
       else Image Nothing (Text.pack img)
+    where
+      -- A ':' may also be part of an expansion, e.g. `${NAMESPACE:-foo}/image`.
+      isRegistry host =
+        "." `isInfixOf` host
+          || host == "localhost"
+          || (":" `isInfixOf` host && not ("$" `isInfixOf` host))
 
 newtype Registry
   = Registry

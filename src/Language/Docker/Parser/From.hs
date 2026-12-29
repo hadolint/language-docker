@@ -7,13 +7,20 @@ import qualified Data.Text as T
 import Language.Docker.Parser.Prelude
 import Language.Docker.Syntax
 
+-- | The part before the first '/' is a registry if it contains a '.' or a ':',
+-- or if it is `localhost`. Otherwise it belongs to the image name. This is how
+-- Docker tells them apart. The content of a ${...} expansion does not count.
 parseRegistry :: (?esc :: Char) => Parser Registry
 parseRegistry = do
-  domain <- someUnlessExpanded "a domain name" (== '.')
-  void $ char '.'
-  tld <- someUnlessExpanded "a TLD" (== '/')
+  pieces <- some (Left <$> variableExpansion <|> Right <$> literalRun) <?> "a registry"
   void $ char '/'
-  return $ Registry (domain <> "." <> tld)
+  let host = foldMap (either id id) pieces
+      isHost = host == "localhost" || any (either (const False) (T.any isHostChar)) pieces
+  when (not isHost) $ fail "not a registry"
+  return $ Registry host
+  where
+    literalRun = someUnless "a registry" (\c -> c == '/' || c == '$')
+    isHostChar c = c == '.' || c == ':'
 
 parsePlatform :: (?esc :: Char) => Parser Platform
 parsePlatform = do
