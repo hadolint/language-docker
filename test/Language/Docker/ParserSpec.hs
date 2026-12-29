@@ -80,7 +80,13 @@ spec = do
     it "Image from string" $ do
       ("myregistry:443/imagename" :: Image) `shouldBe` Image (Just "myregistry:443") "imagename"
       ("localhost/imagename" :: Image) `shouldBe` Image (Just "localhost") "imagename"
+      ("foo.com/folder/imagename" :: Image) `shouldBe` Image (Just "foo.com") "folder/imagename"
+      ("folder/my.image" :: Image) `shouldBe` Image Nothing "folder/my.image"
+      ("${HOST}:5000/imagename" :: Image) `shouldBe` Image (Just "${HOST}:5000") "imagename"
       ("${NAMESPACE:-foo}/imagename" :: Image) `shouldBe` Image Nothing "${NAMESPACE:-foo}/imagename"
+      ("${REGISTRY:-docker.io/library}/imagename" :: Image)
+        `shouldBe` Image Nothing "${REGISTRY:-docker.io/library}/imagename"
+      ("${A:-${B}}.foo.com/imagename" :: Image) `shouldBe` Image (Just "${A:-${B}}.foo.com") "imagename"
     it "Not a registry if no TLD" $
       assertAst
         "FROM myfolder/imagename:5.12-dev"

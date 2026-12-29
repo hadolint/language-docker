@@ -52,7 +52,6 @@ common deps
     , data-default-class  >=0.2.0  && <0.4
     , megaparsec          >=9.7.0  && <9.9
     , prettyprinter       >=1.7.1  && <1.9
-    , split               >=0.2.5  && <0.4
     , text                >=2.0.2  && <2.2
     , time                >=1.12.2 && <1.16
 

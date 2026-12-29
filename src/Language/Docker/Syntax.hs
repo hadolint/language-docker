@@ -13,9 +13,7 @@ module Language.Docker.Syntax
 where
 
 import Data.Default.Class (Default (..))
-import Data.List (intercalate, isInfixOf)
 import Data.List.NonEmpty (NonEmpty)
-import Data.List.Split (endBy)
 import Data.String (IsString (..))
 import Data.Text (Text)
 import Data.Set (Set)
@@ -37,24 +35,29 @@ data Image
       }
   deriving (Show, Eq, Ord)
 
+-- | Follows the same rule as the parser for `FROM`: the part before the first
+-- '/' is a registry if it contains a '.' or a ':', or if it is `localhost`. The
+-- content of a ${...} expansion does not count.
 instance IsString Image where
   fromString img =
-    if "/" `isInfixOf` img
-      then
-        let parts = endBy "/" img
-         in if isRegistry (head parts)
-              then
-                Image
-                  (Just (Registry (Text.pack (head parts))))
-                  (Text.pack . intercalate "/" $ tail parts)
-              else Image Nothing (Text.pack img)
-      else Image Nothing (Text.pack img)
+    case splitHost (0 :: Int) img of
+      (host, literal, Just name)
+        | host == "localhost" || any (`elem` ['.', ':']) literal ->
+            Image (Just (Registry (Text.pack host))) (Text.pack name)
+      _ -> Image Nothing (Text.pack img)
     where
-      -- A ':' may also be part of an expansion, e.g. `${NAMESPACE:-foo}/image`.
-      isRegistry host =
-        "." `isInfixOf` host
-          || host == "localhost"
-          || (":" `isInfixOf` host && not ("$" `isInfixOf` host))
+      -- The text before the first '/' outside of an expansion, the part of that
+      -- text which is outside of an expansion, and the text after the '/'.
+      splitHost _ "" = ("", "", Nothing)
+      splitHost 0 ('/' : rest) = ("", "", Just rest)
+      splitHost depth ('$' : '{' : rest) = "${" `inHost` splitHost (depth + 1) rest
+      splitHost 0 (c : rest) =
+        let (host, literal, name) = splitHost 0 rest in (c : host, c : literal, name)
+      splitHost depth ('{' : rest) = "{" `inHost` splitHost (depth + 1) rest
+      splitHost depth ('}' : rest) = "}" `inHost` splitHost (depth - 1) rest
+      splitHost depth (c : rest) = [c] `inHost` splitHost depth rest
+
+      inHost str (host, literal, name) = (str <> host, literal, name)
 
 newtype Registry
   = Registry
