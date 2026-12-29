@@ -1,9 +1,11 @@
+{-# LANGUAGE ViewPatterns #-}
+
 module Language.Docker.Parser.Instruction
-  ( parseArg,
+  ( parseArgs,
     parseComment,
     parseEntryPoint,
     parseEscapePragma,
-    parseInstruction,
+    parseInstructions,
     parseMaintainer,
     parseOnbuild,
     parsePragma,
@@ -16,6 +18,7 @@ module Language.Docker.Parser.Instruction
   )
 where
 
+import qualified Data.Text as T
 import Language.Docker.Parser.Arguments (arguments)
 import Language.Docker.Parser.Cmd (parseCmd)
 import Language.Docker.Parser.Copy (parseAdd, parseCopy)
@@ -38,22 +41,56 @@ parseStopSignal = do
   args <- untilEol "the stop signal"
   return $ Stopsignal args
 
-parseArg :: (?esc :: Char) => Parser (Instruction Text)
-parseArg = do
+-- | An `ARG` instruction can declare several arguments. Each one becomes an
+-- instruction of its own, just as if it had been written on a separate line.
+parseArgs :: (?esc :: Char) => Parser [Instruction Text]
+parseArgs = do
   reserved "ARG"
-  (try nameWithDefault <?> "the arg name")
-    <|> (try nameWithoutDefault <?> "the arg name")
-    <|> Arg <$> untilEol "the argument name" <*> pure Nothing
+  map toArg <$> (argWord `sepEndBy1` try requiredWhitespace)
   where
-    nameWithoutDefault = do
-      name <- someUnless "the argument name" (== '=')
-      void $ untilEol "the rest"
-      return $ Arg name Nothing
-    nameWithDefault = do
-      name <- someUnless "the argument name" (== '=')
-      void $ char '='
-      df <- untilEol "the argument value"
-      return $ Arg name (Just df)
+    toArg word =
+      case T.breakOn "=" word of
+        ("", _) -> Arg word Nothing
+        (name, T.drop 1 -> value)
+          | T.null value -> Arg name Nothing
+          | otherwise -> Arg name (Just value)
+
+-- | A word that ends at a space, unless that is quoted or escaped. Quotes and
+-- escape characters are kept. As in Docker, a missing closing quote is not an
+-- error, and the word extends to the end of the line.
+argWord :: (?esc :: Char) => Parser Text
+argWord = mconcat <$> some piece <?> "the argument name"
+  where
+    piece =
+      choice
+        [ joinedLine,
+          quoted '"',
+          quoted '\'',
+          escapedChar,
+          takeWhile1P Nothing (\c -> not (isSpaceNl c) && c /= '"' && c /= '\'')
+        ]
+
+    -- An escaped line break without spaces around it does not end the word
+    joinedLine = try $ do
+      ws <- escapedLineBreaks
+      when (ws == FoundWhitespace) $ fail "escaped line break separating two arguments"
+      return ""
+
+    escapedChar = try $ do
+      notFollowedBy escapedLineBreaks
+      void $ char ?esc
+      maybe (T.singleton ?esc) (\c -> T.pack [?esc, c]) <$> optional (anySingleBut '\n')
+
+    quoted q = do
+      void $ char q
+      content <- many $
+        choice
+          [ (\ws -> if ws == FoundWhitespace then " " else "") <$> escapedLineBreaks,
+            if q == '"' then escapedChar else string (T.singleton ?esc),
+            takeWhile1P Nothing (\c -> c /= q && c /= '\n' && c /= ?esc)
+          ]
+      close <- optional (char q)
+      return $ T.singleton q <> mconcat content <> maybe "" T.singleton close
 
 parseUser :: (?esc :: Char) => Parser (Instruction Text)
 parseUser = do
@@ -84,10 +121,10 @@ parseEntryPoint = do
   reserved "ENTRYPOINT"
   Entrypoint <$> arguments
 
-parseOnbuild :: (?esc :: Char) => Parser (Instruction Text)
+parseOnbuild :: (?esc :: Char) => Parser [Instruction Text]
 parseOnbuild = do
   reserved "ONBUILD"
-  OnBuild <$> parseInstruction
+  map OnBuild <$> parseInstructions
 
 parsePragma :: (?esc :: Char) => Parser (Instruction Text)
 parsePragma = do
@@ -122,11 +159,20 @@ parseSyntaxPragma = do
 parseComment :: (?esc :: Char) => Parser (Instruction Text)
 parseComment = (try parsePragma <?> "a pragma") <|> Comment <$> comment
 
+-- | Parse one instruction of the Dockerfile. This gives more than one result
+-- for an `ARG` that declares several arguments.
+parseInstructions :: (?esc :: Char) => Parser [Instruction Text]
+parseInstructions =
+  choice
+    [ parseOnbuild,
+      parseArgs,
+      pure <$> parseInstruction
+    ]
+
 parseInstruction :: (?esc :: Char) => Parser (Instruction Text)
 parseInstruction =
   choice
-    [ parseOnbuild,
-      parseFrom,
+    [ parseFrom,
       parseCopy,
       parseRun,
       parseWorkdir,
@@ -134,7 +180,6 @@ parseInstruction =
       parseVolume,
       parseExpose,
       parseEnv,
-      parseArg,
       parseUser,
       parseLabel,
       parseStopSignal,

@@ -4,6 +4,7 @@ module Language.Docker.Parser.Prelude
   (
     DockerfileError (..),
     Error,
+    FoundWhitespace (..),
     Parser,
     anyUnless,
     brackets,
@@ -14,6 +15,7 @@ module Language.Docker.Parser.Prelude
     doubleQuotedString,
     doubleQuotedStringEscaped,
     eol,
+    escapedLineBreaks,
     escapedLineBreaks',
     fractional,
     heredoc,
