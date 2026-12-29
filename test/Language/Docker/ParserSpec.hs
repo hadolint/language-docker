@@ -16,6 +16,22 @@ spec = do
       assertAst "ARG FOO=" [Arg "FOO" Nothing]
     it "with default" $
       assertAst "ARG FOO=bar" [Arg "FOO" (Just "bar")]
+    it "several arguments" $ do
+      assertAst "ARG A B" [Arg "A" Nothing, Arg "B" Nothing]
+      assertAst "ARG A=1  B C=3 " [Arg "A" (Just "1"), Arg "B" Nothing, Arg "C" (Just "3")]
+      assertAst "ONBUILD ARG A B=2" [OnBuild (Arg "A" Nothing), OnBuild (Arg "B" (Just "2"))]
+    it "several arguments on several lines" $ do
+      assertAst "ARG A=1 \\\n    B=2 \\\n    C\nUSER foo" [Arg "A" (Just "1"), Arg "B" (Just "2"), Arg "C" Nothing, User "foo"]
+      assertAst "ARG A=1\\\n    B=2" [Arg "A" (Just "1"), Arg "B" (Just "2")]
+      assertAst "ARG A=1 \\\n# comment\n    B=2" [Arg "A" (Just "1"), Arg "B" (Just "2")]
+      assertAst "ARG A=1\\\n2" [Arg "A" (Just "12")]
+    it "values with quotes and escaped spaces" $ do
+      assertAst "ARG A=\"x y\" B='z = \\' C" [Arg "A" (Just "\"x y\""), Arg "B" (Just "'z = \\'"), Arg "C" Nothing]
+      assertAst "ARG A=\"x \\\" y\" B" [Arg "A" (Just "\"x \\\" y\""), Arg "B" Nothing]
+      assertAst "ARG A=x\\ y B" [Arg "A" (Just "x\\ y"), Arg "B" Nothing]
+      assertAst "ARG A=${X:-\"a b\"}c" [Arg "A" (Just "${X:-\"a b\"}c")]
+    it "a missing closing quote is not an error" $
+      assertAst "ARG A=it's\nUSER foo" [Arg "A" (Just "it's"), User "foo"]
   describe "parse FROM" $ do
     it "parse untagged image" $
       assertAst "FROM busybox" [From (untaggedImage "busybox")]
