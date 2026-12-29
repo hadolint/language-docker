@@ -60,6 +60,33 @@ spec = do
       assertAst
         "FROM myregistry.com:5000/imagename:5.12-dev"
         [From (taggedImage (Image (Just "myregistry.com:5000") "imagename") "5.12-dev")]
+    it "parse registry without a dot, with port and tag" $
+      assertAst
+        "FROM myregistry:443/imagename:tag"
+        [From (taggedImage (Image (Just "myregistry:443") "imagename") "tag")]
+    it "parse registry without a dot, with port and no tag" $
+      assertAst
+        "FROM myregistry:443/folder/imagename AS build"
+        [From (untaggedImage (Image (Just "myregistry:443") "folder/imagename") `withAlias` "build")]
+    it "parse localhost as registry" $ do
+      assertAst "FROM localhost/imagename" [From (untaggedImage (Image (Just "localhost") "imagename"))]
+      assertAst "FROM localhost:5000/imagename:1" [From (taggedImage (Image (Just "localhost:5000") "imagename") "1")]
+    it "parse registry with a variable" $
+      assertAst "FROM ${HOST}:5000/imagename:1" [From (taggedImage (Image (Just "${HOST}:5000") "imagename") "1")]
+    it "Not a registry if the dot is after the first slash" $
+      assertAst
+        "FROM myfolder/my.folder/imagename:1"
+        [From (taggedImage (Image Nothing "myfolder/my.folder/imagename") "1")]
+    it "Image from string" $ do
+      ("myregistry:443/imagename" :: Image) `shouldBe` Image (Just "myregistry:443") "imagename"
+      ("localhost/imagename" :: Image) `shouldBe` Image (Just "localhost") "imagename"
+      ("foo.com/folder/imagename" :: Image) `shouldBe` Image (Just "foo.com") "folder/imagename"
+      ("folder/my.image" :: Image) `shouldBe` Image Nothing "folder/my.image"
+      ("${HOST}:5000/imagename" :: Image) `shouldBe` Image (Just "${HOST}:5000") "imagename"
+      ("${NAMESPACE:-foo}/imagename" :: Image) `shouldBe` Image Nothing "${NAMESPACE:-foo}/imagename"
+      ("${REGISTRY:-docker.io/library}/imagename" :: Image)
+        `shouldBe` Image Nothing "${REGISTRY:-docker.io/library}/imagename"
+      ("${A:-${B}}.foo.com/imagename" :: Image) `shouldBe` Image (Just "${A:-${B}}.foo.com") "imagename"
     it "Not a registry if no TLD" $
       assertAst
         "FROM myfolder/imagename:5.12-dev"
