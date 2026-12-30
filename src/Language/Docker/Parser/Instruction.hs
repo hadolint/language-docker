@@ -51,9 +51,9 @@ parseArgs = do
     toArg word =
       case T.breakOn "=" word of
         ("", _) -> Arg word Nothing
-        (name, T.drop 1 -> value)
-          | T.null value -> Arg name Nothing
-          | otherwise -> Arg name (Just value)
+        (_, "") -> Arg word Nothing
+        -- An empty default is not the same as none
+        (name, value) -> Arg name (Just (T.drop 1 value))
 
 -- | A word that ends at a space, unless that is quoted or escaped. Quotes and
 -- escape characters are kept. As in Docker, a missing closing quote is not an

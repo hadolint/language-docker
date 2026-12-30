@@ -12,8 +12,8 @@ spec = do
   describe "parse ARG" $ do
     it "no default" $
       assertAst "ARG FOO" [Arg "FOO" Nothing]
-    it "no default with =" $
-      assertAst "ARG FOO=" [Arg "FOO" Nothing]
+    it "empty default" $
+      assertAst "ARG FOO=" [Arg "FOO" (Just "")]
     it "with default" $
       assertAst "ARG FOO=bar" [Arg "FOO" (Just "bar")]
     it "several arguments" $ do
@@ -149,6 +149,17 @@ spec = do
       let dockerfile = "ENV          NODE_VERSION  \t   v5.7.1"
        in assertAst dockerfile [Env [("NODE_VERSION", "v5.7.1")]]
     it "parse quoted value pair" $ assertAst "ENV foo=\"bar\"" [Env [("foo", "bar")]]
+    it "escapes a dollar in single quotes" $ do
+      assertAst "ENV A='$B'" [Env [("A", "\\$B")]]
+      assertAst "ENV A='a$B$C'$D\"$E\"" [Env [("A", "a\\$B\\$C$D$E")]]
+      assertAst "ENV A='$'" [Env [("A", "\\$")]]
+      assertAst "LABEL a='costs $5'" [Label [("a", "costs \\$5")]]
+    it "escapes the escape character before a dollar in single quotes" $
+      assertAst "ENV A='x\\y\\$B'" [Env [("A", "x\\y\\\\\\$B")]]
+    it "uses the escape directive for a dollar in single quotes" $
+      assertAst "# escape = `\nENV A='$B'" [Pragma (Escape (EscapeChar '`')), Env [("A", "`$B")]]
+    it "does not change a dollar in double quotes" $
+      assertAst "ENV A=\"$B \\$C\"" [Env [("A", "$B \\$C")]]
     it "parse multiple unquoted pairs" $
       assertAst "ENV foo=bar baz=foo" [Env [("foo", "bar"), ("baz", "foo")]]
     it "parse multiple quoted pairs" $
