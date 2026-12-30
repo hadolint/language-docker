@@ -1,4 +1,3 @@
-{-# LANGUAGE ViewPatterns #-}
 
 module Language.Docker.Parser.Instruction
   ( parseArgs,
