@@ -20,6 +20,15 @@ unquotedString acceptCondition = do
       | T.head str == '\"' = customError $ QuoteError "double" (T.unpack str)
       | otherwise = return str
 
+-- | The value is returned without its quotes, so a @$@ from inside single quotes
+-- gets an escape character. Otherwise it would look like the start of a
+-- variable. Escape characters in front of it are part of the text as well.
+literalDollars :: (?esc :: Char) => Text -> Text
+literalDollars txt = T.intercalate "$" (map escapeEnd (init parts) <> [last parts])
+  where
+    parts = T.splitOn "$" txt
+    escapeEnd part = part <> T.takeWhileEnd (== ?esc) part <> T.singleton ?esc
+
 singleValue :: (?esc :: Char) => (Char -> Bool) -> Parser Text
 singleValue acceptCondition = mconcat <$> variants
   where
@@ -27,7 +36,7 @@ singleValue acceptCondition = mconcat <$> variants
       many $
         choice
           [ doubleQuotedStringEscaped <?> "a string inside double quotes",
-            singleQuotedStringEscaped <?> "a string inside single quotes",
+            literalDollars <$> singleQuotedStringEscaped <?> "a string inside single quotes",
             unquotedString acceptCondition <?> "a string with no quotes"
           ]
 

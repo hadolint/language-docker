@@ -407,3 +407,5 @@ spec = do
                   )
                   def
               ]
+    it "heredoc that is not terminated, followed by an instruction" $
+      expectFail $ Text.unlines ["COPY <<EOF /target", "RUN foo"]
