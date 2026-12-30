@@ -245,3 +245,5 @@ spec = do
             ]
     it "heredoc that is not terminated" $
       expectFail $ Text.unlines ["ADD <<EOF /target", "content"]
+    it "heredoc that is not terminated, followed by an instruction" $
+      expectFail $ Text.unlines ["ADD <<EOF /target", "RUN foo"]
