@@ -105,7 +105,8 @@ parseAdd = do
       let unp = case unpackFlags of
                   [] -> NoUnpack
                   u : _ -> u
-      fileList "ADD" (\src dest -> Add (AddArgs src dest) (AddFlags chk cho chm lnk kgd unp excludeFlags))
+      try (heredocList (\src dest -> Add (AddArgs src dest) (AddFlags chk cho chm lnk kgd unp excludeFlags)))
+        <|> fileList "ADD" (\src dest -> Add (AddArgs src dest) (AddFlags chk cho chm lnk kgd unp excludeFlags))
 
 heredocList :: (?esc :: Char) =>
                (NonEmpty SourcePath -> TargetPath -> Instruction Text) ->
@@ -113,10 +114,8 @@ heredocList :: (?esc :: Char) =>
 heredocList constr = do
   markers <- try (spaceSep1 heredocMarker) <?> "a list of heredoc markers"
   target <- untilEol "target path"
-  case reverse markers of
-    [] -> customError $ FileListError "empty list of heredoc markers"
-    m:_ -> void $ heredocContent m
-  return $ constr (SourcePath <$> fromList markers) (TargetPath target)
+  mapM_ heredocContent markers
+  return $ constr (SourcePath . markerName <$> fromList markers) (TargetPath target)
 
 fileList :: (?esc :: Char) => Text ->
             (NonEmpty SourcePath -> TargetPath -> Instruction Text) ->

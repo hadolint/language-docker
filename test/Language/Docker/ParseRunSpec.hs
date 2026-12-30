@@ -551,6 +551,47 @@ spec = do
       let file = Text.unlines [ "RUN <<-\'FOO\'", "foo", "FOO" ]
           flags = def { security = Nothing }
        in assertAst file [ Run $ RunArgs (ArgumentsText "foo") flags ]
+    it "heredoc +dash strips leading tabs" $
+      let file = Text.unlines [ "RUN <<-EOF", "\tif foo; then", "\t\tbar", "\t  baz\tfizz", "\tfi", "\tEOF", "RUN foo" ]
+          flags = def { security = Nothing }
+       in assertAst
+            file
+            [ Run $ RunArgs (ArgumentsText "if foo; then\nbar\n  baz\tfizz\nfi") flags,
+              Run $ RunArgs (ArgumentsText "foo") flags
+            ]
+    it "heredoc without dash keeps leading tabs" $
+      let file = Text.unlines [ "RUN <<EOF", "foo", "\tbar", "\tEOF", "EOF" ]
+          flags = def { security = Nothing }
+       in assertAst file [ Run $ RunArgs (ArgumentsText "foo\n\tbar\n\tEOF") flags ]
+    it "heredoc +dash to program stdin with tabs before the terminator" $
+      let file = Text.unlines [ "RUN cat <<-EOF > /file", "\tfoo", "\tEOF", "RUN foo" ]
+          flags = def { security = Nothing }
+       in assertAst
+            file
+            [ Run $ RunArgs (ArgumentsText "cat") flags,
+              Run $ RunArgs (ArgumentsText "foo") flags
+            ]
+    it "shift operator is not a heredoc" $
+      let file = Text.unlines [ "RUN echo $((1 << 2))", "RUN foo", "", "RUN bar" ]
+          flags = def { security = Nothing }
+       in assertAst
+            file
+            [ Run $ RunArgs (ArgumentsText "echo $((1 << 2))") flags,
+              Run $ RunArgs (ArgumentsText "foo") flags,
+              Run $ RunArgs (ArgumentsText "bar") flags
+            ]
+    it "heredoc after a shift operator" $
+      let file = Text.unlines [ "RUN echo $((1 << 2)) && cat <<EOF > /x", "foo", "EOF", "RUN bar" ]
+          flags = def { security = Nothing }
+       in assertAst
+            file
+            [ Run $ RunArgs (ArgumentsText "echo $((1 << 2)) && cat") flags,
+              Run $ RunArgs (ArgumentsText "bar") flags
+            ]
+    it "heredoc with lines that start with the marker" $
+      let file = Text.unlines [ "RUN <<EOF", "EOF1", "EOF2", "EOF" ]
+          flags = def { security = Nothing }
+       in assertAst file [ Run $ RunArgs (ArgumentsText "EOF1\nEOF2") flags ]
     it "multiline foo heredoc" $
       let file = Text.unlines [ "RUN <<EOF", "foo", "bar", "", "dodo", "EOF" ]
           flags = def { security = Nothing }

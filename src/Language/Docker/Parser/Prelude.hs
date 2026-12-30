@@ -5,6 +5,7 @@ module Language.Docker.Parser.Prelude
     DockerfileError (..),
     Error,
     FoundWhitespace (..),
+    HeredocMarker (..),
     Parser,
     anyUnless,
     brackets,
@@ -53,7 +54,7 @@ where
 
 import Control.Monad (void, when)
 import Data.Data
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isJust)
 import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -177,13 +178,24 @@ untilWS = do
   s <- manyTill anySingle spaceChar
   return $ T.pack s
 
-heredocMarker :: (?esc :: Char) => Parser Text
+-- | The marker that opens a heredoc. With @<<-@, leading tabs are not part of
+-- the heredoc, neither in its content nor in front of the terminating marker.
+data HeredocMarker = HeredocMarker
+  { markerName :: Text,
+    markerStripsTabs :: Bool
+  }
+
+heredocMarker :: (?esc :: Char) => Parser HeredocMarker
 heredocMarker = do
-  void $ string "<<"
-  void $ takeWhileP (Just "dash") (== '-')
-  m <- try doubleQuotedString <|> try singleQuotedString <|> untilWS
+  marker <- try $ do
+    void $ string "<<"
+    dash <- optional (char '-')
+    name <- try doubleQuotedString <|> try singleQuotedString <|> untilWS
+    -- "1 << 2" is a shift, not a heredoc
+    when (T.null name) $ fail "expecting the name of the heredoc"
+    pure $ HeredocMarker name (isJust dash)
   optional heredocRedirect
-  pure m
+  pure marker
 
 heredocRedirect :: (?esc :: Char) => Parser Text
 heredocRedirect = do
@@ -193,40 +205,27 @@ heredocRedirect = do
 -- | This tries to parse everything until there is the just the heredoc marker
 -- on its own on a line. Making provisions for the case that the marker is
 -- followed by the end of the file rather than another newline.
-heredocContent :: Text -> Parser Text
-heredocContent marker = do
-  emptyHeredoc <- observing delimiter
+heredocContent :: HeredocMarker -> Parser Text
+heredocContent (HeredocMarker name stripsTabs) = do
+  emptyHeredoc <- optional (try delimiter)
   doc <- case emptyHeredoc of
-    Left _ -> manyTill anySingle termination
-    Right _ -> pure ""
-  return $ T.strip $ T.pack doc
+    Nothing -> manyTill anySingle (try (char '\n' *> delimiter))
+    Just _ -> pure ""
+  return $ T.strip $ stripTabs $ T.pack doc
   where
-    termination :: Parser Text
-    termination = try terEOL <|> terEOF
-
     -- The line break that follows the terminating marker is not part of the
     -- heredoc: it is the line break that separates this instruction from
     -- whatever comes next, so it is left for the caller to consume.
-    terEOL :: Parser Text
-    terEOL = string ("\n" <> marker) <* lookAhead (char '\n')
+    delimiter :: Parser ()
+    delimiter = do
+      when stripsTabs $ void $ takeWhileP Nothing (== '\t')
+      void $ string name
+      void (lookAhead (char '\n')) <|> hidden eof
 
-    terEOF :: Parser Text
-    terEOF = do
-      t <- string $ "\n" <> marker
-      hidden eof
-      pure t
-
-    delimiter :: Parser Text
-    delimiter = try delEOL <|> delEOF
-
-    delEOL :: Parser Text
-    delEOL = string marker <* lookAhead (char '\n')
-
-    delEOF :: Parser Text
-    delEOF = do
-      t <- string marker
-      hidden eof
-      pure t
+    stripTabs :: Text -> Text
+    stripTabs
+      | stripsTabs = T.intercalate "\n" . map (T.dropWhile (== '\t')) . T.splitOn "\n"
+      | otherwise = id
 
 heredoc :: (?esc :: Char) => Parser Text
 heredoc = do
