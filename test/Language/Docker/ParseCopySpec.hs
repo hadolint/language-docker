@@ -361,3 +361,49 @@ spec = do
                   def,
                 Comment " comment"
               ]
+    it "heredoc +dash with tabs before the terminator" $
+      let file =
+            Text.unlines
+              [ "COPY <<-EOF /target", "\tcontent", "\t\tEOF", "COPY a b" ]
+       in assertAst
+            file
+              [ Copy
+                  ( CopyArgs [ SourcePath "EOF" ] ( TargetPath "/target" ) )
+                  def,
+                Copy
+                  ( CopyArgs [ SourcePath "a" ] ( TargetPath "b" ) )
+                  def
+              ]
+    it "empty heredoc +dash with a tab before the terminator" $
+      let file = "COPY <<-EOF /target\n\tEOF"
+       in assertAst
+            file
+              [ Copy
+                  ( CopyArgs [ SourcePath "EOF" ] ( TargetPath "/target" ) )
+                  def
+              ]
+    it "heredoc without dash is not terminated by an indented marker" $
+      expectFail $ Text.unlines ["COPY <<EOF /target", "content", "\tEOF"]
+    it "heredoc +dash is not terminated by a marker indented with spaces" $
+      expectFail $ Text.unlines ["COPY <<-EOF /target", "content", "  EOF"]
+    it "heredoc with a marker that starts with a dash" $
+      let file = Text.unlines ["COPY <<--FOO /target", "foo", "\t-FOO"]
+       in assertAst
+            file
+              [ Copy
+                  ( CopyArgs [ SourcePath "-FOO" ] ( TargetPath "/target" ) )
+                  def
+              ]
+    it "heredoc that contains the marker of the next one" $
+      let file =
+            Text.unlines
+              [ "COPY <<FOO <<-BAR /target/", "\tBAR", "FOO", "bar", "\tBAR" ]
+       in assertAst
+            file
+              [ Copy
+                  ( CopyArgs
+                      [ SourcePath "FOO", SourcePath "BAR" ]
+                      ( TargetPath "/target/" )
+                  )
+                  def
+              ]

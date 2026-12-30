@@ -224,3 +224,24 @@ spec = do
                 ( AddArgs (fmap SourcePath ["foo"]) (TargetPath "bar") )
                 ( AddFlags NoChecksum (Chown "root:root") NoChmod NoLink NoKeepGitDir NoUnpack [Exclude "*.tmp"] )
             ]
+
+  describe "Add with Heredocs" $ do
+    it "heredoc followed by another instruction" $
+      let file = Text.unlines ["ADD <<EOF /target", "content", "EOF", "ADD a b"]
+       in assertAst
+            file
+            [ Add (AddArgs [SourcePath "EOF"] (TargetPath "/target")) def,
+              Add (AddArgs [SourcePath "a"] (TargetPath "b")) def
+            ]
+    it "multiple heredocs with flags" $
+      let file =
+            Text.unlines
+              [ "ADD --chmod=755 <<FOO <<-\"BAR\" /target/", "foo", "FOO", "\tbar", "\tBAR" ]
+       in assertAst
+            file
+            [ Add
+                ( AddArgs (fmap SourcePath ["FOO", "BAR"]) (TargetPath "/target/") )
+                ( AddFlags NoChecksum NoChown (Chmod "755") NoLink NoKeepGitDir NoUnpack [] )
+            ]
+    it "heredoc that is not terminated" $
+      expectFail $ Text.unlines ["ADD <<EOF /target", "content"]
