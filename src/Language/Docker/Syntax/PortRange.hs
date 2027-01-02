@@ -3,7 +3,6 @@ module Language.Docker.Syntax.PortRange where
 
 import Prettyprinter
 import Language.Docker.Syntax.Port
-import Language.Docker.Syntax.Protocol
 
 
 -- | A port range starts and ends with either a number or a variable and can
@@ -15,6 +14,6 @@ data PortRange
 
 
 instance Pretty PortRange where
-  pretty (PortRange (Port start UDP) (Port end UDP)) = pretty start <> "-" <> pretty end <> "/udp"
-  pretty (PortRange (Port start UDP) end) = pretty start <> "-" <> pretty end <> "/udp"
+  pretty (PortRange (Port start proto) (Port end _)) = pretty start <> "-" <> pretty end <> pretty proto
+  pretty (PortRange (Port start proto) end) = pretty start <> "-" <> pretty end <> pretty proto
   pretty (PortRange start end) = pretty start <> "-" <> pretty end

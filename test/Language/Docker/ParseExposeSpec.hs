@@ -85,6 +85,20 @@ spec = do
                 )
             ]
 
+    it "should handle sctp ports" $
+      let content = "EXPOSE 80/sctp 81/SCTP 8080-8085/sctp"
+       in assertAst
+            content
+            [ Expose
+                ( Ports
+                    [ PortSpec (Port 80 SCTP),
+                      PortSpec (Port 81 SCTP),
+                      PortRangeSpec
+                        ( PortRange (Port 8080 SCTP) (Port 8085 SCTP) )
+                    ]
+                )
+            ]
+
     it "should handle one variable port ranges 1" $
       let content = "EXPOSE 8080-${bar}/udp"
        in assertAst

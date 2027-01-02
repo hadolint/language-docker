@@ -222,6 +222,19 @@ spec = do
       let esc = Pragma (Escape (EscapeChar '`'))
        in assertPretty "# escape = `" esc
 
+  describe "pretty print EXPOSE" $ do
+    it "with sctp ports" $ do
+      let expose = Expose
+                     ( Ports
+                         [ PortSpec (Port 80 SCTP),
+                           PortRangeSpec ( PortRange (Port 8080 SCTP) (Port 8085 SCTP) )
+                         ]
+                     )
+       in assertPretty "EXPOSE 80/sctp 8080-8085/sctp" expose
+    it "with a udp range that ends with a variable" $ do
+      let expose = Expose ( Ports [PortRangeSpec ( PortRange (Port 8080 UDP) (PortStr "${bar}") )] )
+       in assertPretty "EXPOSE 8080-${bar}/udp" expose
+
   describe "pretty print # syntax" $ do
     it "# syntax = docker/dockerfile:1.0" $ do
       let img = Pragma

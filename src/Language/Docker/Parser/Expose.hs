@@ -28,7 +28,7 @@ parsePortSpec = PortSpec <$> port
 
 port :: (?esc :: Char) => Parser Port
 port = (try portVariable <?> "a variable")
-    <|> (try portWithProtocol <?> "a port with its protocol (udp/tcp)")
+    <|> (try portWithProtocol <?> "a port with its protocol (tcp/udp/sctp)")
     <|> (portInt <?> "a valid port number")
 
 portRangeLimit :: (?esc :: Char) => Parser Port
@@ -58,10 +58,11 @@ portRange = do
 protocol :: Parser Protocol
 protocol = do
   void (char '/')
-  try (tcp <|> udp) <|> fail "invalid protocol"
+  try (tcp <|> udp <|> sctp) <|> fail "invalid protocol"
   where
     tcp = caseInsensitiveString "tcp" >> return TCP
     udp = caseInsensitiveString "udp" >> return UDP
+    sctp = caseInsensitiveString "sctp" >> return SCTP
 
 portInt :: Parser Port
 portInt = do
